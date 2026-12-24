@@ -20,12 +20,18 @@
   header p { margin: 8px 0 0; line-height: 1.6; }
   model-viewer { flex: 1; width: 100%; min-height: 260px; --poster-color: transparent; }
   footer { padding: 0 24px calc(28px + env(safe-area-inset-bottom)); text-align: center; }
-  #ar {
-    width: 100%; max-width: 360px; min-height: 56px; padding: 0 24px;
+  .btn {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 100%; max-width: 360px; min-height: 56px; margin: 0 auto; padding: 0 24px;
     border: 0; border-radius: 28px; background: #2f4a25; color: #fff;
-    font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+    font: inherit; font-size: 1.1rem; font-weight: 700; text-decoration: none; cursor: pointer;
   }
-  #ar:focus-visible { outline: 3px solid #26331f; outline-offset: 3px; }
+  .btn.sub { margin-top: 10px; min-height: 48px; background: transparent; color: #26331f;
+             border: 2px solid #2f4a25; font-size: 1rem; }
+  .btn:focus-visible, .btn a:focus-visible { outline: 3px solid #26331f; outline-offset: 3px; border-radius: 28px; }
+  /* iPhoneは「rel=arのリンクの中に画像だけ」が起動条件なので、透明な画像を重ねる */
+  .btn a, .btn a img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #info { margin: 10px 0 0; font-size: .75rem; }
   #note { margin: 12px auto 0; max-width: 30em; font-size: .9rem; line-height: 1.7; }
   [hidden] { display: none !important; }
 </style>
@@ -37,9 +43,9 @@
 </header>
 
 <model-viewer id="mv"
-  src="sheep.glb" ios-src="sheep.usdz"
+  src="sheep.glb"
   alt="白くてもこもこした、小さなひつじの3Dモデル"
-  ar ar-modes="scene-viewer webxr quick-look" ar-placement="floor"
+  ar ar-modes="webxr" ar-placement="floor"
   camera-controls touch-action="pan-y" auto-rotate
   camera-orbit="30deg 75deg auto" shadow-intensity="1" shadow-softness="0.8">
   <!-- 標準のARボタンは使わず、下の大きなボタンから起動する -->
@@ -47,36 +53,75 @@
 </model-viewer>
 
 <footer>
-  <button id="ar" type="button" hidden>ARで見る</button>
+  <div id="ios" class="btn" hidden>
+    <span aria-hidden="true">ARで見る</span>
+    <a rel="ar" href="sheep.usdz"><img alt="ARで見る" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></a>
+  </div>
+  <button id="xr" class="btn" type="button" hidden>ARで見る</button>
+  <a id="sv" class="btn" hidden>ARで見る</a>
   <p id="note" role="status">読み込んでいます…</p>
+  <p id="info"></p>
 </footer>
 
 <script type="module">
-  const mv = document.getElementById('mv');
-  const btn = document.getElementById('ar');
-  const note = document.getElementById('note');
+  const $ = (id) => document.getElementById(id);
+  const mv = $('mv'), note = $('note');
+  const ua = navigator.userAgent;
+  const TIP = 'スマホをゆっくり動かすと、机の面が見つかりやすくなります。';
 
-  await customElements.whenDefined('model-viewer');
+  const isIOS = /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(ua);
+  const inApp = /Line\/|FBAN|FBAV|Instagram|Twitter|GSA\/|; wv\)/i.test(ua);
+  const quickLook = isIOS && (/CriOS|EdgiOS|FxiOS/.test(ua) ||
+    document.createElement('a').relList.supports('ar'));
+  let xr = false;
+  try { xr = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch {}
 
-  function ready() {
-    if (mv.canActivateAR) {
-      btn.hidden = false;
-      note.textContent = 'スマホをゆっくり動かすと、机の面が見つかりやすくなります。';
-    } else {
-      note.textContent = 'このブラウザではARを使えません。iPhoneはSafari、AndroidはChromeでこのページを開いてください。3Dのひつじは指で回して見られます。';
-    }
+  // Android標準のARビューア(Scene Viewer)。起動できなければ ?ar=ng 付きで戻ってくる
+  const page = location.origin + location.pathname;
+  $('sv').href = 'intent://arvr.google.com/scene-viewer/1.2?mode=ar_preferred&file=' +
+    encodeURIComponent(new URL('sheep.glb', page).href) +
+    '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;' +
+    'action=android.intent.action.VIEW;S.browser_fallback_url=' +
+    encodeURIComponent(page + '?ar=ng') + ';end;';
+
+  const failed = new URLSearchParams(location.search).get('ar') === 'ng';
+  if (isIOS && quickLook) {
+    $('ios').hidden = false;
+    note.textContent = inApp ? 'カメラが開かないときは、Safariで開き直してください。' : TIP;
+  } else if (isIOS) {
+    note.textContent = 'この画面ではARを使えません。Safariで開き直してください。';
+  } else if (isAndroid) {
+    $('xr').hidden = !xr;
+    $('sv').hidden = false;
+    if (xr) { $('sv').textContent = '別の方法で起動する'; $('sv').classList.add('sub'); }
+    note.textContent = failed
+      ? 'ARを起動できませんでした。Google Playで「Google Play開発者サービス(AR)」を入れるか更新してください。入れられない機種は、ARに対応していません。'
+      : inApp ? 'カメラが開かないときは、Chromeで開き直してください。' : TIP;
+  } else {
+    note.textContent = 'ARはスマホで使えます。iPhoneはSafari、AndroidはChromeでこのページを開いてください。3Dのひつじは、ここでも回して見られます。';
   }
-  if (mv.loaded) ready(); else mv.addEventListener('load', ready, { once: true });
 
-  mv.addEventListener('error', () => {
-    note.textContent = 'ひつじを読み込めませんでした。ページを再読み込みしてください。';
+  const os = (ua.match(/(?:iPhone )?OS ([\d_]+)|Android ([\d.]+)/) || []);
+  $('info').textContent = 'ver.2 / ' + [
+    isIOS ? 'iOS ' + (os[1] || '').replaceAll('_', '.') : isAndroid ? 'Android ' + (os[2] || '') : 'PC',
+    inApp ? 'アプリ内ブラウザ' : 'ブラウザ',
+    'QL:' + (quickLook ? '○' : '×'), 'XR:' + (xr ? '○' : '×'),
+  ].join(' / ');
+
+  $('xr').addEventListener('click', () => {
+    if (mv.canActivateAR) mv.activateAR();
+    else note.textContent = 'まだ準備中です。ひつじが表示されてから、もう一度押してください。';
   });
   mv.addEventListener('ar-status', (e) => {
     if (e.detail.status === 'failed') {
-      note.textContent = 'ARを開始できませんでした。iPhoneはSafari、AndroidはChromeで開き直してみてください。';
+      note.textContent = 'カメラを起動できませんでした。「別の方法で起動する」を試してください。';
     }
   });
-  btn.addEventListener('click', () => mv.activateAR());
+  mv.addEventListener('error', () => {
+    note.textContent = 'ひつじを読み込めませんでした。ページを再読み込みしてください。';
+  });
 </script>
 </body>
 </html>
