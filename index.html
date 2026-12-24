@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>机の上のひつじ</title>
+<meta name="description" content="スマホのカメラで、机の上にひつじを呼び出せます。">
+<script type="module" src="model-viewer.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    background: #cfe3c4; color: #26331f;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  header { padding: calc(24px + env(safe-area-inset-top)) 24px 0; text-align: center; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  h1, header p, #note { text-wrap: balance; word-break: auto-phrase; }
+  header p { margin: 8px 0 0; line-height: 1.6; }
+  model-viewer { flex: 1; width: 100%; min-height: 260px; --poster-color: transparent; }
+  footer { padding: 0 24px calc(28px + env(safe-area-inset-bottom)); text-align: center; }
+  #ar {
+    width: 100%; max-width: 360px; min-height: 56px; padding: 0 24px;
+    border: 0; border-radius: 28px; background: #2f4a25; color: #fff;
+    font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  }
+  #ar:focus-visible { outline: 3px solid #26331f; outline-offset: 3px; }
+  #note { margin: 12px auto 0; max-width: 30em; font-size: .9rem; line-height: 1.7; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>机の上のひつじ</h1>
+  <p>ボタンを押して、カメラを机に向けてください。</p>
+</header>
+
+<model-viewer id="mv"
+  src="sheep.glb" ios-src="sheep.usdz"
+  alt="白くてもこもこした、小さなひつじの3Dモデル"
+  ar ar-modes="scene-viewer webxr quick-look" ar-placement="floor"
+  camera-controls touch-action="pan-y" auto-rotate
+  camera-orbit="30deg 75deg auto" shadow-intensity="1" shadow-softness="0.8">
+  <!-- 標準のARボタンは使わず、下の大きなボタンから起動する -->
+  <span slot="ar-button" hidden></span>
+</model-viewer>
+
+<footer>
+  <button id="ar" type="button" hidden>ARで見る</button>
+  <p id="note" role="status">読み込んでいます…</p>
+</footer>
+
+<script type="module">
+  const mv = document.getElementById('mv');
+  const btn = document.getElementById('ar');
+  const note = document.getElementById('note');
+
+  await customElements.whenDefined('model-viewer');
+
+  function ready() {
+    if (mv.canActivateAR) {
+      btn.hidden = false;
+      note.textContent = 'スマホをゆっくり動かすと、机の面が見つかりやすくなります。';
+    } else {
+      note.textContent = 'このブラウザではARを使えません。iPhoneはSafari、AndroidはChromeでこのページを開いてください。3Dのひつじは指で回して見られます。';
+    }
+  }
+  if (mv.loaded) ready(); else mv.addEventListener('load', ready, { once: true });
+
+  mv.addEventListener('error', () => {
+    note.textContent = 'ひつじを読み込めませんでした。ページを再読み込みしてください。';
+  });
+  mv.addEventListener('ar-status', (e) => {
+    if (e.detail.status === 'failed') {
+      note.textContent = 'ARを開始できませんでした。iPhoneはSafari、AndroidはChromeで開き直してみてください。';
+    }
+  });
+  btn.addEventListener('click', () => mv.activateAR());
+</script>
+</body>
+</html>
