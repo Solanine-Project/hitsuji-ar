@@ -3,151 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>机の上のひつじ</title>
-<meta name="description" content="スマホのカメラで、机の上にひつじを呼び出せます。">
-<script type="module" src="model-viewer.min.js"></script>
+<title>謹賀新年 2027</title>
+<meta name="description" content="スマホのカメラで、机の上に羊を呼べる年賀状です。">
+<meta name="theme-color" content="#ffffff">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    display: flex; flex-direction: column;
-    background: #cfe3c4; color: #26331f;
-    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    display: flex; flex-direction: column; min-height: 100dvh; background: #fff; color: #342512;
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
   }
-  header { padding: calc(24px + env(safe-area-inset-top)) 24px 0; text-align: center; }
-  h1 { margin: 0; font-size: 1.6rem; }
-  h1, header p, #note { text-wrap: balance; word-break: auto-phrase; }
-  header p { margin: 8px 0 0; line-height: 1.6; }
-  model-viewer { flex: 1; width: 100%; min-height: 260px; --poster-color: transparent; }
+  h1 {
+    margin: 0; padding: calc(36px + env(safe-area-inset-top)) 24px 0; text-align: center; line-height: 1.4;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+    font-size: clamp(2.1rem, 10vw, 3.2rem); font-weight: 600; letter-spacing: .12em; text-indent: .12em;
+  }
+  h1 span { display: block; font-size: .62em; letter-spacing: .2em; text-indent: .2em; }
+  #stage { position: relative; flex: 1; min-height: 260px; }
+  #stage canvas { position: absolute; inset: 0; display: block; touch-action: pan-y; }
+  #loading { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 0 24px; text-align: center; }
   footer { padding: 0 24px calc(28px + env(safe-area-inset-bottom)); text-align: center; }
   .btn {
     position: relative; display: flex; align-items: center; justify-content: center;
     width: 100%; max-width: 360px; min-height: 56px; margin: 0 auto; padding: 0 24px;
-    border: 0; border-radius: 28px; background: #2f4a25; color: #fff;
+    border: 0; border-radius: 28px; background: #c2321f; color: #fff;
     font: inherit; font-size: 1.1rem; font-weight: 700; text-decoration: none; cursor: pointer;
   }
-  .btn.sub { margin-top: 10px; min-height: 48px; background: transparent; color: #26331f;
-             border: 2px solid #2f4a25; font-size: 1rem; }
-  .btn:focus-visible, .btn a:focus-visible { outline: 3px solid #26331f; outline-offset: 3px; border-radius: 28px; }
+  .btn:disabled { opacity: .6; }
+  .btn:focus-visible, .btn a:focus-visible { outline: 3px solid #342512; outline-offset: 3px; border-radius: 28px; }
   /* iPhoneは「rel=arのリンクの中に画像だけ」が起動条件なので、透明な画像を重ねる */
   .btn a, .btn a img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #info { margin: 10px 0 0; font-size: .75rem; }
-  #note { margin: 12px auto 0; max-width: 30em; font-size: .9rem; line-height: 1.7; }
+  #note { margin: 12px auto 0; max-width: 28em; font-size: .9rem; line-height: 1.7; text-wrap: balance; word-break: auto-phrase; }
+  #info { margin: 8px 0 0; font-size: .75rem; }
   /* AR中にカメラ映像へ重ねる案内 */
   #overlay { position: fixed; inset: 0; z-index: 10; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #overlay p { margin: 0; border-radius: 16px; background: rgba(36, 26, 14, .8); color: #fff; pointer-events: none; }
   #overlay #msg {
-    position: absolute; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom));
-    margin: 0 auto; max-width: 24em; padding: 12px 18px; border-radius: 16px;
-    background: rgba(20, 28, 16, .78); color: #fff; text-align: center; line-height: 1.6;
-    text-wrap: balance; word-break: auto-phrase; pointer-events: none;
+    position: absolute; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); width: fit-content; max-width: 24em;
+    margin: 0 auto; padding: 10px 18px; text-align: center; line-height: 1.6; text-wrap: balance; word-break: auto-phrase;
   }
+  #overlay #count { position: absolute; left: 16px; top: calc(16px + env(safe-area-inset-top)); padding: 10px 16px; font-weight: 700; }
+  #overlay #stat { position: absolute; left: 16px; top: calc(68px + env(safe-area-inset-top)); padding: 4px 10px; font-size: .75rem; }
   #overlay button {
     position: absolute; min-height: 48px; padding: 0 22px; border: 0; border-radius: 24px;
-    background: #fff; color: #26331f; font: inherit; font-weight: 700;
+    background: #fff; color: #342512; font: inherit; font-weight: 700;
   }
-  #stat { position: absolute; left: 16px; top: calc(16px + env(safe-area-inset-top)); margin: 0; padding: 6px 10px;
-    max-width: calc(100% - 130px); border-radius: 10px; background: rgba(20, 28, 16, .78); color: #fff; font-size: .75rem; pointer-events: none; }
   #close { top: calc(16px + env(safe-area-inset-top)); right: 16px; }
   #redo { bottom: calc(28px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header>
-  <h1>机の上のひつじ</h1>
-  <p>ボタンを押して、カメラを机に向けてください。</p>
-</header>
+<h1>謹賀新年<span>2027</span></h1>
 
-<model-viewer id="mv"
-  src="sheep.glb"
-  alt="白くてもこもこした、小さなひつじの3Dモデル"
-  camera-controls touch-action="pan-y" auto-rotate
-  camera-orbit="30deg 75deg auto" shadow-intensity="1" shadow-softness="0.8">
-</model-viewer>
+<div id="stage" role="img" aria-label="座っている白い羊の3Dイラスト"><p id="loading">羊を呼んでいます…</p></div>
 
 <footer>
   <div id="ios" class="btn" hidden>
     <span aria-hidden="true">ARで見る</span>
-    <a rel="ar" href="sheep.usdz"><img alt="ARで見る" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></a>
+    <a rel="ar" href="nenga.usdz"><img alt="ARで見る" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></a>
   </div>
   <button id="xr" class="btn" type="button" hidden>ARで見る</button>
   <a id="sv" class="btn" hidden>ARで見る</a>
-  <p id="note" role="status">読み込んでいます…</p>
-  <p id="info"></p>
+  <p id="note" role="status"></p>
+  <p id="info" hidden></p>
 </footer>
 
 <div id="overlay" hidden>
+  <p id="count" hidden></p>
+  <p id="stat" hidden></p>
   <button id="close" type="button">終了</button>
   <p id="msg" role="status"></p>
-  <p id="stat"></p>
   <button id="redo" type="button" hidden>置き直す</button>
 </div>
 
-<script type="module">
-  import { startAR } from './ar.min.js';
-
-  const $ = (id) => document.getElementById(id);
-  const mv = $('mv'), note = $('note');
-  const ua = navigator.userAgent;
-  const TIP = 'スマホをゆっくり動かすと、机の面が見つかりやすくなります。';
-
-  const isIOS = /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isAndroid = /android/i.test(ua);
-  const inApp = /Line\/|FBAN|FBAV|Instagram|Twitter|GSA\/|; wv\)/i.test(ua);
-  const quickLook = isIOS && (/CriOS|EdgiOS|FxiOS/.test(ua) ||
-    document.createElement('a').relList.supports('ar'));
-  let xr = false;
-  try { xr = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch {}
-
-  // Android標準のARビューア(Scene Viewer)。起動できなければ ?ar=ng 付きで戻ってくる
-  const page = location.origin + location.pathname;
-  $('sv').href = 'intent://arvr.google.com/scene-viewer/1.2?mode=ar_preferred&file=' +
-    encodeURIComponent(new URL('sheep.glb', page).href) +
-    '#Intent;scheme=https;package=com.google.android.googlequicksearchbox;' +
-    'action=android.intent.action.VIEW;S.browser_fallback_url=' +
-    encodeURIComponent(page + '?ar=ng') + ';end;';
-
-  const failed = new URLSearchParams(location.search).get('ar') === 'ng';
-  if (isIOS && quickLook) {
-    $('ios').hidden = false;
-    note.textContent = inApp ? 'カメラが開かないときは、Safariで開き直してください。' : TIP;
-  } else if (isIOS) {
-    note.textContent = 'この画面ではARを使えません。Safariで開き直してください。';
-  } else if (isAndroid) {
-    $('xr').hidden = !xr;
-    $('sv').hidden = false;
-    if (xr) { $('sv').textContent = '別の方法で起動する'; $('sv').classList.add('sub'); }
-    note.textContent = failed
-      ? 'ARを起動できませんでした。Google Playで「Google Play開発者サービス(AR)」を入れるか更新してください。入れられない機種は、ARに対応していません。'
-      : inApp ? 'カメラが開かないときは、Chromeで開き直してください。' : TIP;
-  } else {
-    note.textContent = 'ARはスマホで使えます。iPhoneはSafari、AndroidはChromeでこのページを開いてください。3Dのひつじは、ここでも回して見られます。';
-  }
-
-  const os = (ua.match(/(?:iPhone )?OS ([\d_]+)|Android ([\d.]+)/) || []);
-  $('info').textContent = 'ver.4 / ' + [
-    isIOS ? 'iOS ' + (os[1] || '').replaceAll('_', '.') : isAndroid ? 'Android ' + (os[2] || '') : 'PC',
-    inApp ? 'アプリ内ブラウザ' : 'ブラウザ',
-    'QL:' + (quickLook ? '○' : '×'), 'XR:' + (xr ? '○' : '×'),
-  ].join(' / ');
-
-  $('xr').addEventListener('click', async () => {
-    $('xr').disabled = true;
-    try {
-      await startAR({ root: $('overlay'), msg: $('msg'), stat: $('stat'), redo: $('redo'), close: $('close') });
-    } catch (e) {
-      console.error(e);
-      note.textContent = e.name === 'NotAllowedError'
-        ? 'カメラの使用が許可されませんでした。もう一度押して「許可」を選んでください。'
-        : 'カメラを起動できませんでした。「別の方法で起動する」を試してください。(' + e.name + ')';
-    } finally {
-      $('xr').disabled = false;
-    }
-  });
-  mv.addEventListener('error', () => {
-    note.textContent = 'ひつじを読み込めませんでした。ページを再読み込みしてください。';
-  });
-</script>
+<script type="module" src="app.min.js?v=5"></script>
 </body>
 </html>
